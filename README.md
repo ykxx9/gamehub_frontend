@@ -1,6 +1,16 @@
-# GameHub Frontend
+# Vyntrix (GameHub): Frontend
 
-Frontend web application for the GameHub (Vyntrix) web development capstone project, built with plain HTML, CSS, and JavaScript.
+A game discovery website: browse, search, get a random pick, save games and publish your own. Built as our web development capstone. The API is in [gamehub_backend](https://github.com/ykxx9/gamehub_backend).
+
+**Live site:** https://ykxx9.github.io/gamehub_frontend/home.html
+
+## Demo login
+
+| Email | Password |
+|---|---|
+| `demo@gamehub.local` | `demo123` |
+
+The API runs on a free plan, so the first load can take about a minute.
 
 ## Pages & Features
 - Home and Explore game catalogs (`home.html`, `explore.html`)

@@ -1,9 +1,20 @@
 var base_url = "https://gamehub-backend-h1mk.onrender.com";
 var all_games = [];
+var PLACEHOLDER = "https://placehold.co/600x350/a855f7/ffffff?text=Vyntrix";
+
+// show user text as text, never as HTML
+function esc(value) {
+    var div = document.createElement("div");
+    div.textContent = value === null || value === undefined ? "" : value;
+    return div.innerHTML.replace(/"/g, "&quot;");
+}
+
+function authheaders() {
+    return { "Content-Type": "application/json", "Authorization": "Bearer " + localStorage.getItem("token") };
+}
 
 function getuser() {
-    var params = new URLSearchParams(window.location.search);
-    return params.get("user");
+    return localStorage.getItem("token") ? localStorage.getItem("username") : null;
 }
 
 function updatelinks() {
@@ -14,7 +25,7 @@ function updatelinks() {
         var href = links[i].getAttribute("href");
         if (href && href !== "login.html" && href !== "register.html") {
             if (href.indexOf("?") === -1) {
-                links[i].setAttribute("href", href + "?user=" + user);
+                links[i].setAttribute("href", href + "?user=" + encodeURIComponent(user));
             }
         }
     }
@@ -55,7 +66,7 @@ function showgames(games) {
         
         var img = g.game_url;
         if (img === "placeholder") {
-            img = "https://via.placeholder.com/300x160/a855f7/ffffff?text=Vyntrix";
+            img = PLACEHOLDER;
         }
         
         var user = getuser();
@@ -65,11 +76,11 @@ function showgames(games) {
         }
 
         card.innerHTML = 
-            '<img src="' + img + '">' +
+            '<img src="' + esc(img) + '">' +
             '<div class="card-body">' +
-                '<h3>' + g.title + '</h3>' +
-                '<p>' + g.genre + '</p>' +
-                '<span>⭐ ' + g.rating + '</span>' +
+                '<h3>' + esc(g.title) + '</h3>' +
+                '<p>' + esc(g.genre) + '</p>' +
+                '<span>⭐ ' + esc(g.rating) + '</span>' +
                 save_btn +
             '</div>';
         grid.appendChild(card);
@@ -80,8 +91,8 @@ function savegame(id, btn) {
     var user = getuser();
     fetch(base_url + "/games/save", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: user, game_id: id })
+        headers: authheaders(),
+        body: JSON.stringify({ game_id: id })
     })
     .then(function(res) { return res.json(); })
     .then(function(json) {
@@ -102,7 +113,7 @@ function getcollection() {
     grid.innerHTML = "<p>Loading...</p>";
     
     var user = getuser();
-    fetch(base_url + "/games/saved/" + user)
+    fetch(base_url + "/games/saved/" + encodeURIComponent(user), { headers: authheaders() })
         .then(function(res) { return res.json(); })
         .then(function(json) {
             if (json.success && json.data.length > 0) {
@@ -120,13 +131,13 @@ function showcollection(games) {
         var g = games[i];
         var card = document.createElement("div");
         card.className = "game-card";
-        var img = g.game_url === "placeholder" ? "https://via.placeholder.com/300x160/a855f7/ffffff?text=Vyntrix" : g.game_url;
+        var img = g.game_url === "placeholder" ? PLACEHOLDER : g.game_url;
         
         card.innerHTML = 
-            '<img src="' + img + '">' +
+            '<img src="' + esc(img) + '">' +
             '<div class="card-body">' +
-                '<h3>' + g.title + '</h3>' +
-                '<p>' + g.genre + '</p>' +
+                '<h3>' + esc(g.title) + '</h3>' +
+                '<p>' + esc(g.genre) + '</p>' +
                 '<button onclick="unsavegame(' + g.id + ')" class="btn-del">Remove</button>' +
             '</div>';
         grid.appendChild(card);
@@ -135,7 +146,7 @@ function showcollection(games) {
 
 function unsavegame(id) {
     var user = getuser();
-    fetch(base_url + "/games/save/" + id + "/" + user, { method: "DELETE" })
+    fetch(base_url + "/games/save/" + id + "/" + user, { method: "DELETE", headers: authheaders() })
     .then(function() { getcollection(); });
 }
 
@@ -174,43 +185,46 @@ function getrandom() {
         .then(function(json) {
             if (json.success) {
                 var g = json.data;
-                var img = g.game_url === "placeholder" ? "https://via.placeholder.com/600x350/a855f7/ffffff?text=" + g.title : g.game_url;
+                var img = g.game_url === "placeholder" ? PLACEHOLDER : g.game_url;
                 box.innerHTML = 
-                    '<img src="' + img + '">' +
-                    '<h2>' + g.title + '</h2>' +
-                    '<p><strong>' + g.genre + '</strong> • ⭐ ' + g.rating + '</p>' +
-                    '<p>' + g.description + '</p>';
+                    '<img src="' + esc(img) + '">' +
+                    '<h2>' + esc(g.title) + '</h2>' +
+                    '<p><strong>' + esc(g.genre) + '</strong> • ⭐ ' + esc(g.rating) + '</p>' +
+                    '<p>' + esc(g.description) + '</p>';
             }
         });
 }
 
 function loginuser() {
-    var u = document.getElementById("username").value;
+    var e = document.getElementById("email").value;
     var p = document.getElementById("password").value;
     
     fetch(base_url + "/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: u, password: p })
+        body: JSON.stringify({ email: e, password: p })
     })
     .then(function(res) { return res.json(); })
     .then(function(json) {
         if (json.success) {
-            window.location.href = "home.html?user=" + u;
+            localStorage.setItem("token", json.data.token);
+            localStorage.setItem("username", json.data.username);
+            window.location.href = "home.html?user=" + encodeURIComponent(json.data.username);
         } else {
-            alert("Login failed");
+            alert(json.error);
         }
     });
 }
 
 function registeruser() {
     var u = document.getElementById("username").value;
+    var e = document.getElementById("email").value;
     var p = document.getElementById("password").value;
     
     fetch(base_url + "/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: u, password: p })
+        body: JSON.stringify({ username: u, email: e, password: p })
     })
     .then(function(res) { return res.json(); })
     .then(function(json) {
@@ -244,8 +258,8 @@ function getprofilegames() {
                         item.className = "game-row";
                         item.innerHTML = 
                             '<div>' +
-                                '<strong>' + g.title + '</strong><br>' +
-                                '<span>' + g.genre + '</span>' +
+                                '<strong>' + esc(g.title) + '</strong><br>' +
+                                '<span>' + esc(g.genre) + '</span>' +
                             '</div>' +
                             '<div>' +
                                 '<button onclick="location.href=\'add.html?user=' + user + '&id=' + g.id + '\'">Update</button>' +
@@ -295,7 +309,7 @@ function submitgame() {
     
     fetch(url, {
         method: method,
-        headers: { "Content-Type": "application/json" },
+        headers: authheaders(),
         body: JSON.stringify({
             title: t, genre: g, description: d, rating: r,
             game_url: "placeholder", images: "placeholder",
@@ -314,6 +328,11 @@ function submitgame() {
 
 function deletegame(id) {
     if (!confirm("Are you sure?")) return;
-    fetch(base_url + "/games/" + id, { method: "DELETE" })
+    fetch(base_url + "/games/" + id, { method: "DELETE", headers: authheaders() })
         .then(function() { getprofilegames(); });
+}
+// opening the login page logs out
+if (window.location.pathname.indexOf("login.html") !== -1) {
+    localStorage.removeItem("token");
+    localStorage.removeItem("username");
 }
